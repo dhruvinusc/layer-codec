@@ -18,7 +18,7 @@ Picture: SAL swap crop (original, (2,5), (5,2)).
 Picture: Stairs frame with shift vs homography inlier share.
 "In all four clips the camera moves, so every block has motion, the wall included. Background can't mean 'still'. It has to mean 'moving the way the camera moves'."
 "So for every frame I estimate the camera's own motion. A single shift explains only 56 to 76% of Stairs, because the camera tilts. A homography, which models tilt and perspective, explains about 90%."
-"I fit it with RANSAC: 500 random guesses from 4 blocks each, keep the one most blocks agree with. The people are a minority, so they can't win the vote."
+"I fit it with RANSAC. Pick 4 random 16x16 blocks and work out the one camera move that fits them. Then every trusted block votes: it agrees if its own arrow lands within 2.5 pixels of where that camera move says it should go. Do that 500 times and keep the guess with the most votes. The people are a small share of the blocks and move their own way, so they never win the vote."
 **"Background is whatever the camera's motion explains."**
 
 ## Slide 4. Problem 2: finding the subject from motion alone (1:20)
