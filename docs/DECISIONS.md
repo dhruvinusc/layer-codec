@@ -1,6 +1,6 @@
 # Design decisions
 
-The choices that shaped the codec, mostly where the brief leaves room. Each entry gives the decision, why, and what it costs. Numbers come from `docs/RESULTS.md`. The full day-by-day reasoning, with every option considered, is kept in `docs/history/decision-log/`.
+The choices that shaped the codec, mostly where the brief leaves room. Each entry gives the decision, why, and what it costs. Numbers come from `docs/RESULTS.md`. The full day-by-day reasoning, with every option considered, is kept in `docs/history/decision-log/` on the [working-notes branch](https://github.com/dhruvinusc/layer-codec/tree/working-notes/docs/history/decision-log).
 
 ## 1. Java 21, with FFmpeg only to read the mp4
 - Decision: all codec code is hand-written Java 21; FFmpeg runs as a separate program that streams upright RGB frames and reports size, frame rate and rotation.

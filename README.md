@@ -1,91 +1,102 @@
-# layer-codec
+# CSCI 576 Project: Two-Layer Video Codec
 
-Video Layer Based Compression, CSCI 576 (Professor Havaldar), Fall 2026.
-
-```
-./myencoder input_video.mp4 n1 n2     # writes input_video.cmp next to the input
-./mydecoder input_video.cmp           # decodes and plays it
-```
-
-The encoder works out which parts of each frame are moving objects, using motion alone.
-It splits every frame into 16x16 macroblocks, finds a motion vector for each one against the
-previous frame, removes the motion caused by the camera, and labels the blocks that still move
-together as foreground. Each 8x8 block of R, G and B then goes through a DCT, and its
-coefficients are divided by 2^n1 (foreground) or 2^n2 (background) and rounded. That rounding
-is the only place information is lost.
-
-The decoder needs nothing but the `.cmp` file. It undoes the quantization, runs the inverse DCT
-and plays the video at its original frame rate.
-
-## Usage
-
-n1 is the foreground exponent and n2 the background exponent, both integers from 0 to 10.
-A smaller n keeps more detail. With `n1 < n2` the moving subject stays sharp while the
-background gets blocky; swap them and the effect reverses.
-
-On Windows, use `myencoder.bat` and `mydecoder.bat`.
-
-To compare against the original, pass it as a second argument:
-
-```
-./mydecoder input_video.cmp input_video.mp4
-```
-
-Player keys: space play/pause, right arrow step, left arrow step back, `s` side by side
-(needs the original), `z` 1:1 zoom (drag to pan), `d` foreground overlay, `q` quit.
-
-## Extra credit
-
-Both modes are optional and off by default, so the baseline output never changes.
-
-- `./myencoder input_video.mp4 n1 n2 --mode rle` writes mode 1: coefficients in zigzag order
-  with run-length coding. Same pixels as the baseline, 29 to 40% smaller.
-- `codec.tools.McEncode` writes mode 2: each frame is predicted from the previous decoded frame
-  using the motion vectors, and only the difference is coded (an I frame every 2 frames).
-  36 to 51% smaller, within 0.24 dB of the baseline.
-
-`mydecoder` plays all three modes; the mode is stored in the file header.
+## What it is
+I built a two-layer video codec that separates moving objects from the background using motion alone. It keeps the foreground sharp using a quantization step of 2^n1, while compressing the background more heavily using 2^n2. This lets me control the quality of the moving objects and the background independently.
 
 ## Requirements
+- Java 21
+- FFmpeg (used only to read frames from the input MP4)
 
-| Tool | Version used | Why |
-|---|---|---|
-| JDK | Temurin 21 (Apple Silicon) | language level 21; the launchers find it with `/usr/libexec/java_home -v 21` |
-| FFmpeg + ffprobe | 7.1 (conda-forge build, on PATH) | reads mp4 frames only, run as a separate process |
-| Gradle | 9.9.0 through the wrapper (`./gradlew`), nothing to install | build and tests |
-| git | 2.46.0 | |
-| OS | macOS 14.2.1, arm64 | development and demo machine |
-
-Everything else (motion search, camera motion, segmentation, DCT, quantization, the file
-format, playback) is written by hand in plain Java.
-
-If FFmpeg is not on PATH (for example inside an IDE), set `FFMPEG` and `FFPROBE` to the full
-paths of the two programs. To make the launchers use a specific JDK, set `LAYER_CODEC_JAVA` to
-a `java` executable.
-
-## Build and test
-
+Mac:
+```bash
+brew install --cask temurin@21
+brew install ffmpeg
 ```
-./gradlew build        # compiles with -Xlint:all -Werror, runs all 234 tests, builds build/libs/layer-codec.jar
+Windows: install Java 21 and FFmpeg, then use the .bat launchers shown below.
+
+## Run it
+```bash
+git clone https://github.com/dhruvinusc/layer-codec.git
+cd layer-codec
+./gradlew build
 ```
+Use any MP4. The four course clips are not included because of their size; put them in any folder and pass the path.
 
-If a machine cannot reach Maven Central, run `./gradlew vendorJunit` once on a machine that can.
-It copies the JUnit console jar into `build-tools/` (ignored by git), and the tests can then be
-run with plain `javac` and that jar.
-
-## Layout
-
+Encode a video (writes video.cmp next to the input):
+```bash
+./myencoder video.mp4 2 5
 ```
-src/main/java/codec/common    shared pieces: frames, video reading, display, padding, DCT,
-                              quantization, the .cmp format, zlib, frame encoder, modes 1 and 2
-src/main/java/codec/encoder   motion estimation, camera motion, segmentation, myencoder entry point
-src/main/java/codec/decoder   frame decoding, parallel decode, frame cache, player, mydecoder entry point
-src/main/java/codec/tools     CmpDump, VizSeg, Psnr, McEncode, CodecHarness, ProbeVideo, SpeedGate, CmpRecode
-src/test/java/codec           JUnit 5 tests
-docs/                         requirement checklist, decisions, results, report draft, images
-demo/                         live demo menu and notes
-presentation/                 talk notes and slides
-data/, out/, build/           ignored by git (test clips, generated output, build output)
+Play it at its original frame rate:
+```bash
+./mydecoder video.cmp
+```
+Compare side by side with the original:
+```bash
+./mydecoder video.cmp video.mp4
+```
+On Windows:
+```
+gradlew.bat build
+myencoder.bat video.mp4 2 5
+mydecoder.bat video.cmp video.mp4
 ```
 
-`MAP.md` lists every folder and key file with a one-line "open this when you want to..." note.
+Player controls:
+
+| Key | Action |
+|---|---|
+| Space | Pause / play |
+| Right / Left | Step forward / back one frame |
+| s | Side-by-side view |
+| z | 1:1 zoom (drag to pan) |
+| d | Show foreground blocks |
+| q | Quit |
+
+## What you should see
+With settings (2,5), the moving person stays sharp while the background looks more blocky. Swapping to (5,2) reverses this.
+On the SAL clip, the foreground measures 47.5 dB and the background 34.3 dB at (2,5). With the settings reversed, the foreground measures 34.4 dB and the background 47.7 dB.
+
+## How it works
+- I calculate a motion vector for each 16x16 block using brightness.
+- I estimate the camera's motion for every frame and subtract it from the block motion. All the test clips have a moving camera.
+- Blocks that move differently from the camera, and move together, are classified as foreground.
+- I apply an 8x8 DCT separately to the R, G and B channels, then divide the coefficients by 2^n and round them. This is the only lossy step.
+- The .cmp file follows the block layout in the project brief, with a small header storing the video size, frame rate, frame count, n1 and n2.
+
+## Results
+Settings n1 = 2, n2 = 5.
+
+| Clip | Foreground | Background | File size | Encode time |
+|---|---:|---:|---:|---:|
+| video1 | 48.0 dB | 37.6 dB | 65 MB | 25 s |
+| video2 | 47.8 dB | 34.0 dB | 85 MB | 19 s |
+| Stairs | 48.1 dB | 35.2 dB | 291 MB | 85 s |
+| SAL | 47.5 dB | 34.3 dB | 425 MB | 115 s |
+
+All clips play with 0 dropped frames. The project has 234 passing automated tests.
+
+## Extra credit
+- Zigzag scanning and run-length coding: stores the quantized coefficients more efficiently by counting runs of zeros. Files are 29 to 40% smaller with identical pictures.
+  ```bash
+  ./myencoder video.mp4 2 5 --mode rle
+  ```
+- Motion-compensated coding: predicts every second frame from the previous decoded frame using the motion vectors, and stores only the difference. Files are 36 to 51% smaller, with quality within 0.3 dB.
+  ```bash
+  java -cp build/libs/layer-codec.jar codec.tools.McEncode video.mp4 2 5
+  ```
+Both extra-credit files play with the same ./mydecoder.
+
+## Known limits
+- On Stairs, a very slow person walking in the distance is missed in 74 of 345 frames.
+- On video2, a nearby fence sometimes appears to be moving because of parallax (near objects slide past faster than far ones).
+
+## Where things are
+```text
+src/main/java/codec/   encoder, decoder, common, tools
+src/test/              automated tests
+docs/report.pdf        short report
+docs/appendix.md       full results, requirement checklist, tests, extra experiments
+```
+
+## AI assistance
+I used AI assistance for planning, code review and drafting. All design choices are mine, and I can explain any of them.
